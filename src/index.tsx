@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import type { CurrentSession, KlockClient } from '@klock/js';
+import type { CurrentSession, KlockClient } from '@klock-id/js';
 import { createSession, type KlockAuth } from './session.js';
 
 export type { KlockAuth };

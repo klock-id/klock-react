@@ -1,11 +1,11 @@
-# @klock/react
+# @klock-id/react
 
-React provider, hooks, and permission-gated UI for Klock. `@klock/react` builds on the `@klock/js` client and requires React 19 as a peer dependency.
+React provider, hooks, and permission-gated UI for Klock. `@klock-id/react` builds on the `@klock-id/js` client and requires React 19 as a peer dependency.
 
 ## Install
 
 ```sh
-pnpm add @klock/react @klock/js react
+pnpm add @klock-id/react @klock-id/js react
 ```
 
 Use `KlockProvider` to provide a Klock client, then use `useAuth`, `useUser`, `useOrganization`, and `Protect` in the application.

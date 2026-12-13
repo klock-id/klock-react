@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { KlockProvider, Protect, useUser, useOrganization, useAuth } from '@klock/react'
+import { KlockProvider, Protect, useUser, useOrganization, useAuth } from '@klock-id/react'
 import { createSession } from '../dist/session.js'
 
 const account = { email: 'member@example.test', permissions: ['reports.read'], orgId: 'alpha' }
