@@ -1,4 +1,4 @@
-import type { CurrentSession, KlockClient } from '@klock/js';
+import type { CurrentSession, KlockClient } from '@klock-id/js';
 
 type Snapshot = {
   user: CurrentSession | null;

@@ -1,6 +1,6 @@
 {
-  "name": "@klock/react",
-  "version": "1.0.0",
+  "name": "@klock-id/react",
+  "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@11.5.1",
   "sideEffects": false,
@@ -17,7 +17,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@klock/js": "link:../klock-js"
+    "@klock-id/js": "^0.1.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
