@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@klock/js':
-        specifier: link:../klock-js
-        version: link:../klock-js
+        specifier: ^0.1.0
+        version: 0.1.0
     devDependencies:
       '@types/react':
         specifier: ^19.2.7
@@ -27,11 +27,20 @@ importers:
 
 packages:
 
+  '@klock/js@0.1.0':
+    resolution: {integrity: sha512-trkh3FNSII04jDuvZaJkK7rVDXNxJCgDbbKUA7BF0rN4azrqFdtbKxjLeDyQ2/tFwlKKOXOSmuDYHi44HBYvEA==}
+
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
+
+  openapi-fetch@0.15.2:
+    resolution: {integrity: sha512-rdYTzUmSsJevmNqg7fwUVGuKc2Gfb9h6ph74EVPkPfIGJaZTfqdIbJahtbJ3qg1LKinln30hqZniLnKpH0RJBg==}
+
+  openapi-typescript-helpers@0.0.15:
+    resolution: {integrity: sha512-opyTPaunsklCBpTK8JGef6mfPhLSnyy5a0IN9vKtx3+4aExf+KxEqYwIy3hqkedXIB97u357uLMJsOnm3GVjsw==}
 
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
@@ -52,11 +61,21 @@ packages:
 
 snapshots:
 
+  '@klock/js@0.1.0':
+    dependencies:
+      openapi-fetch: 0.15.2
+
   '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
 
   csstype@3.2.4: {}
+
+  openapi-fetch@0.15.2:
+    dependencies:
+      openapi-typescript-helpers: 0.0.15
+
+  openapi-typescript-helpers@0.0.15: {}
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:
