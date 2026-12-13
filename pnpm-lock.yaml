@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@klock-id/js':
+        specifier: ^0.1.0
+        version: 0.1.0
     devDependencies:
       '@types/react':
         specifier: ^19.2.7
@@ -22,6 +26,9 @@ importers:
         version: 5.9.3
 
 packages:
+
+  '@klock-id/js@0.1.0':
+    resolution: {integrity: sha512-HlpTDa55XHDsVVEwxsd13GAFsjKSB0KvdOgnQbRuKymHmZAYcJdIphN1EKSbjL0c8VQOjbMXqdZOiNjn3VkPIA==}
 
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
@@ -53,6 +60,10 @@ packages:
     hasBin: true
 
 snapshots:
+
+  '@klock-id/js@0.1.0':
+    dependencies:
+      openapi-fetch: 0.15.2
 
   '@types/react@19.3.3':
     dependencies:
