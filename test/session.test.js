@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { createRequire } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { KlockProvider, Protect, useUser, useOrganization, useAuth } from '@klock-id/react'
 import { createSession } from '../dist/session.js'
 
 const account = { email: 'member@example.test', permissions: ['reports.read'], orgId: 'alpha' }
+const require = createRequire(import.meta.url)
+
+test('CommonJS export exposes the provider', () => {
+  assert.equal(typeof require('@klock-id/react').KlockProvider, 'function')
+})
 
 test('server rendering never shows a protected child while signed out or missing its grant', () => {
   function View() {

@@ -1,2 +1,5 @@
 minimumReleaseAgeExclude:
   - '@klock-id/js@0.1.0'
+packages: []
+allowBuilds:
+  esbuild: true
