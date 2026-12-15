@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@klock-id/js':
-        specifier: ^0.1.0
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
     devDependencies:
       '@types/react':
         specifier: ^19.2.7
@@ -199,8 +199,9 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@klock-id/js@0.1.1':
-    resolution: {integrity: sha512-oJfU63pXeg8gR1UVfM3Frg3HHuX5WH3+sFVzKpaO9sOJtqIgJ7d6LeTbVkENAMJ9q7GlApz/M9wE/FOXt9S7uw==}
+  '@klock-id/js@0.2.0':
+    resolution: {integrity: sha512-ylD4QEPCtOpcM4eeH8UV0sYCZlg601BmAxKX5Gozmiiw/ZG/f4rON2iusECzXbxk+9X4UlsRYZid3+Kt+qVKTQ==}
+    engines: {node: '>=20.0.0'}
 
   '@rollup/rollup-android-arm-eabi@4.71.0':
     resolution: {integrity: sha512-/o11tu1olB3S19Qa7gB3lBCxBDgIAftYh1B1xenF0U9yyOKPxnyDhKLnIFFfukovL4v+mgeERFgXngDwfJBrUw==}
@@ -666,7 +667,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@klock-id/js@0.1.1':
+  '@klock-id/js@0.2.0':
     dependencies:
       openapi-fetch: 0.15.2
 
