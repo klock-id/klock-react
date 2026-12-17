@@ -8,7 +8,20 @@ React provider, hooks, and permission-gated UI for Klock. `@klock-id/react` buil
 pnpm add @klock-id/react @klock-id/js react
 ```
 
-Use `KlockProvider` to provide a Klock client, then use `useAuth`, `useUser`, `useOrganization`, and `Protect` in the application.
+Create a client with the tenant-scoped issuer URL and pass it to `KlockProvider`; path-scoped issuers already identify the tenant, so no separate `tenant` option is needed:
+
+```tsx
+import { createKlockClient } from '@klock-id/js';
+import { KlockProvider } from '@klock-id/react';
+
+const client = createKlockClient({ baseUrl: 'https://auth.example.com/t/acme' });
+
+export function App() {
+  return <KlockProvider client={client}>{/* app */}</KlockProvider>;
+}
+```
+
+Use `useAuth`, `useUser`, `useOrganization`, and `Protect` in the application. For custom-domain roots without a `/t/<tenant>` path, pass `tenant` to `createKlockClient`.
 
 ## Build and test
 
