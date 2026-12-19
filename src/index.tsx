@@ -5,6 +5,7 @@ import type { CurrentSession, KlockClient } from '@klock-id/js';
 import { createSession, type KlockAuth } from './session.js';
 
 export type { KlockAuth };
+export * from './flows.js';
 
 const AuthContext = createContext<KlockAuth | null>(null);
 
