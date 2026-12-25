@@ -1,6 +1,6 @@
 {
   "name": "@klock-id/react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
@@ -20,6 +20,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./ui": {
+      "import": {
+        "types": "./dist/ui/index.d.ts",
+        "default": "./dist/ui/index.js"
+      },
+      "require": {
+        "types": "./dist/ui/index.d.cts",
+        "default": "./dist/ui/index.cjs"
+      }
     }
   },
   "types": "./dist/index.d.ts",
@@ -29,7 +39,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@klock-id/js": "^0.3.0"
+    "@klock-id/js": "^0.4.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

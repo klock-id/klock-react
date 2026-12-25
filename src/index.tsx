@@ -20,13 +20,17 @@ export function KlockProvider({ client, initialSession, children }: KlockProvide
   // A changed client must not expose the old tenant's permissions, even for a frame.
   const session = useMemo(() => createSession(client, initialSession), [client, initialSession]);
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
-  const auth = useMemo(() => ({
-    ...state,
-    client,
-    isAuthenticated: state.user !== null,
-    reload: session.reload,
-    switchOrganization: session.switchOrganization,
-  }), [client, session, state]);
+  const auth = useMemo(
+    () => ({
+      ...state,
+      client,
+      isAuthenticated: state.user !== null,
+      reload: session.reload,
+      switchOrganization: session.switchOrganization,
+      signOut: session.signOut,
+    }),
+    [client, session, state],
+  );
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
@@ -45,13 +49,48 @@ export function useOrganization() {
   return { orgId: user?.orgId, switchOrganization };
 }
 
+export function usePermission(permission: string): boolean {
+  const user = useUser();
+  return Boolean(permission && user?.permissions.includes(permission));
+}
+
+export function useRole(role: string): boolean {
+  const user = useUser();
+  return Boolean(role && user?.roles.includes(role));
+}
+
+export function SignedIn({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  return !isLoading && isAuthenticated ? children : null;
+}
+
+export function SignedOut({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  return !isLoading && !isAuthenticated ? children : null;
+}
+
 export type ProtectProps = {
-  permission: string;
+  permission?: string;
+  anyPermissions?: string[];
+  allPermissions?: string[];
+  role?: string;
   fallback?: ReactNode;
   children: ReactNode;
 };
 
-export function Protect({ permission, fallback = null, children }: ProtectProps) {
+export function Protect({
+  permission,
+  anyPermissions,
+  allPermissions,
+  role,
+  fallback = null,
+  children,
+}: ProtectProps) {
   const user = useUser();
-  return user?.permissions.includes(permission) ? children : fallback;
+  if (!user) return fallback;
+  if (permission && !user.permissions.includes(permission)) return fallback;
+  if (role && !user.roles.includes(role)) return fallback;
+  if (anyPermissions && !anyPermissions.some((p) => user.permissions.includes(p))) return fallback;
+  if (allPermissions && !allPermissions.every((p) => user.permissions.includes(p))) return fallback;
+  return children;
 }
