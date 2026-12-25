@@ -76,8 +76,13 @@ test('all prebuilt UI components SSR-render cleanly with data-klock slots', () =
         { id: 'org-1', name: 'Acme' },
         { id: 'org-2', name: 'Beta' },
       ],
+      appearance: { theme: 'dark' },
     }),
   );
+  assert.ok(orgHtml.includes('data-klock="container"'));
+  assert.ok(orgHtml.includes('data-klock-theme="dark"'));
+  assert.ok(orgHtml.includes('data-klock-ui-base'));
   assert.ok(orgHtml.includes('data-klock="org-switcher"'));
+  assert.ok(!orgHtml.includes('<div data-klock="card"'));
   assert.ok(orgHtml.includes('Acme'));
 });

@@ -261,13 +261,18 @@ const baseCSS = `
 :where([data-klock="footer"]) {
   margin-top: 16px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
+:where([data-klock="org-switcher"]) {
+  display: flex; flex-direction: column; gap: 6px;
+}
 `;
 
 export function KlockSurface({
   appearance,
+  bare = false,
   children,
 }: {
   appearance: KlockAppearance;
+  bare?: boolean;
   children: ReactNode;
 }) {
   const inlineVars: Record<string, string> = {};
@@ -287,9 +292,13 @@ export function KlockSurface({
     >
       <style data-klock-ui-base="">{baseCSS}</style>
       {appearance.style ? <style data-klock-ui-custom="">{appearance.style}</style> : null}
-      <div data-klock="card" className={cardClass}>
-        {children}
-      </div>
+      {bare ? (
+        children
+      ) : (
+        <div data-klock="card" className={cardClass}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }

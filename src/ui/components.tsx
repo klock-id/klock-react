@@ -843,27 +843,29 @@ export function OrgSwitcher({
   const ui = useKlockUI(appearance, components, localization);
 
   return (
-    <div data-klock="org-switcher" className={ui.appearance.classNames?.orgSwitcher}>
-      <label data-klock="label" className={ui.appearance.classNames?.label} htmlFor="klk-org-select">
-        {ui.localization.orgLabel}
-      </label>
-      <select
-        id="klk-org-select"
-        data-klock="input"
-        className={ui.appearance.classNames?.input}
-        value={orgId ?? ''}
-        onChange={async (e) => {
-          const next = e.target.value;
-          await switchOrganization(next);
-          onSwitch?.(next);
-        }}
-      >
-        {organizations.map((org) => (
-          <option key={org.id} value={org.id}>
-            {org.name}
-          </option>
-        ))}
-      </select>
-    </div>
+    <KlockSurface appearance={ui.appearance} bare>
+      <div data-klock="org-switcher" className={ui.appearance.classNames?.orgSwitcher}>
+        <label data-klock="label" className={ui.appearance.classNames?.label} htmlFor="klk-org-select">
+          {ui.localization.orgLabel}
+        </label>
+        <select
+          id="klk-org-select"
+          data-klock="input"
+          className={ui.appearance.classNames?.input}
+          value={orgId ?? ''}
+          onChange={async (e) => {
+            const next = e.target.value;
+            await switchOrganization(next);
+            onSwitch?.(next);
+          }}
+        >
+          {organizations.map((org) => (
+            <option key={org.id} value={org.id}>
+              {org.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </KlockSurface>
   );
 }
