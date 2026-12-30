@@ -21,7 +21,27 @@ export function App() {
 }
 ```
 
-Use `useAuth`, `useUser`, `useOrganization`, and `Protect` in the application. For custom-domain roots without a `/t/<tenant>` path, pass `tenant` to `createKlockClient`.
+Use `useAuth`, `useUser`, `useOrganization`, `usePermission`, `useRole`, `SignedIn`, `SignedOut`, and `<Protect>` in the application. `<Protect>` fails closed when given an empty `allPermissions`, `anyPermission`, or `roles` array. For custom-domain roots without a `/t/<tenant>` path, pass `tenant` to `createKlockClient`.
+
+Auth flow hooks are also exported from `@klock-id/react`: `useSignIn`, `useSignUp`, `usePasswordless`, `useSmsPasswordless`, `useSsoDiscovery`, `usePasskeys`, `useMfa`, `useProfile`, `useSessions`, `useBrokers`, and `useAccountLinking`.
+
+## Prebuilt UI Components (`@klock-id/react/ui`)
+
+Import themeable, localized components from `@klock-id/react/ui`:
+
+```tsx
+import {
+  ForgotPassword,
+  KlockUIProvider,
+  MfaChallenge,
+  OrgSwitcher,
+  SignIn,
+  SignUp,
+  UserProfile,
+} from '@klock-id/react/ui';
+```
+
+Wrap components in `<KlockUIProvider>` to customize appearance tokens, localization strings, or slot overrides.
 
 ## Build and test
 
