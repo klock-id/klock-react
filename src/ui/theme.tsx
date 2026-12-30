@@ -65,6 +65,7 @@ export const defaultLocalization = {
   mfaSubtitle: 'Enter a code from your authenticator app or a backup code.',
   profileTitle: 'Account & security',
   sessionsTitle: 'Active sessions',
+  passkeysTitle: 'Passkeys',
   emailLabel: 'Email address',
   passwordLabel: 'Password',
   newPasswordLabel: 'New password',
@@ -89,6 +90,9 @@ export const defaultLocalization = {
   signOutButton: 'Sign out',
   revokeButton: 'Revoke',
   noSessionsText: 'No active sessions found.',
+  noPasskeysText: 'No passkeys registered.',
+  addPasskeyButton: 'Add passkey',
+  removePasskeyButton: 'Remove',
   orgLabel: 'Organization',
 } as const;
 
@@ -160,6 +164,37 @@ export function KlockUIProvider({
   return <KlockUIContext.Provider value={value}>{children}</KlockUIContext.Provider>;
 }
 
+function decodeCssForInspection(css: string): string {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return withoutComments.replace(
+    /\\([0-9a-fA-F]{1,6})\s?|\\(.)/g,
+    (_match, hex: string | undefined, escaped: string | undefined) => {
+      if (hex) {
+        const codePoint = Number.parseInt(hex, 16);
+        if (codePoint > 0 && codePoint <= 0x10ffff) {
+          try {
+            return String.fromCodePoint(codePoint);
+          } catch {
+            return '';
+          }
+        }
+        return '';
+      }
+      return escaped ?? '';
+    },
+  );
+}
+
+const UNSAFE_CSS_RE =
+  /(<\s*\/\s*style|<\s*script|<!--|@import\b|@charset\b|@namespace\b|url\s*\(|image-set\s*\(|expression\s*\(|behavior\s*:|-moz-binding\s*:|javascript\s*:|vbscript\s*:)/i;
+
+export function sanitizeCustomStyle(css: string | undefined): string {
+  if (!css || typeof css !== 'string') return '';
+  if (UNSAFE_CSS_RE.test(css)) return '';
+  if (UNSAFE_CSS_RE.test(decodeCssForInspection(css))) return '';
+  return css;
+}
+
 export function useKlockUI(
   localAppearance?: KlockAppearance,
   localComponents?: KlockUIComponents,
@@ -171,7 +206,11 @@ export function useKlockUI(
       appearance: {
         theme: localAppearance?.theme ?? parent?.appearance.theme ?? 'auto',
         variables: { ...(parent?.appearance.variables ?? {}), ...(localAppearance?.variables ?? {}) },
-        style: [parent?.appearance.style, localAppearance?.style].filter(Boolean).join('\n'),
+        style: sanitizeCustomStyle(
+          [sanitizeCustomStyle(parent?.appearance.style), sanitizeCustomStyle(localAppearance?.style)]
+            .filter(Boolean)
+            .join('\n'),
+        ),
         classNames: { ...(parent?.appearance.classNames ?? {}), ...(localAppearance?.classNames ?? {}) },
       },
       components: { ...(parent?.components ?? {}), ...(localComponents ?? {}) },
@@ -278,9 +317,10 @@ export function KlockSurface({
   const inlineVars: Record<string, string> = {};
   if (appearance.variables) {
     for (const [k, v] of Object.entries(appearance.variables) as [KlockThemeVariable, string][]) {
-      if (v) inlineVars[varMap[k]] = v;
+      if (v && k in varMap) inlineVars[varMap[k]] = v;
     }
   }
+  const safeCustomStyle = sanitizeCustomStyle(appearance.style);
   const containerClass = appearance.classNames?.container;
   const cardClass = appearance.classNames?.card;
   return (
@@ -291,7 +331,7 @@ export function KlockSurface({
       style={inlineVars as CSSProperties}
     >
       <style data-klock-ui-base="">{baseCSS}</style>
-      {appearance.style ? <style data-klock-ui-custom="">{appearance.style}</style> : null}
+      {safeCustomStyle ? <style data-klock-ui-custom="">{safeCustomStyle}</style> : null}
       {bare ? (
         children
       ) : (

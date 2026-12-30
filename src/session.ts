@@ -23,6 +23,21 @@ type SessionStore = Actions & {
   snapshot: () => Snapshot;
 };
 
+type SessionBroadcastMessage = {
+  type?: unknown;
+  tenant?: unknown;
+  origin?: unknown;
+};
+
+function currentOrigin(): string {
+  return typeof globalThis.location?.origin === 'string' ? globalThis.location.origin : '';
+}
+
+function getClientTenant(client: KlockClient): string | undefined {
+  const rec = client as unknown as { tenant?: unknown };
+  return typeof rec?.tenant === 'string' && rec.tenant.length > 0 ? rec.tenant : undefined;
+}
+
 export function createSession(client: KlockClient, initialSession?: CurrentSession | null): SessionStore {
   let state: Snapshot = {
     user: initialSession ?? null,
@@ -36,26 +51,36 @@ export function createSession(client: KlockClient, initialSession?: CurrentSessi
 
   function publish(next: Snapshot) {
     state = next;
-    ensureChannel(next.user?.tenant);
+    ensureChannel(next.user?.tenant ?? getClientTenant(client));
     for (const listener of listeners) listener();
   }
 
   function ensureChannel(tenant?: string) {
-    if (listeners.size === 0 || !tenant || typeof BroadcastChannel === 'undefined' || channelTenant === tenant) {
+    if (!tenant || typeof BroadcastChannel === 'undefined' || channelTenant === tenant) {
       return;
     }
     channel?.close();
     channelTenant = tenant;
     channel = new BroadcastChannel(`klock-session:${tenant}`);
-    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type === 'signed_out') {
+    (channel as unknown as { unref?: () => void }).unref?.();
+    channel.onmessage = (event: MessageEvent<SessionBroadcastMessage>) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      const expectedOrigin = currentOrigin();
+      if (event.origin && expectedOrigin && event.origin !== expectedOrigin) return;
+      if (data.tenant !== tenant) return;
+      if (data.origin !== expectedOrigin) return;
+      if (data.type === 'signed_out') {
         pending = undefined;
         publish({ user: null, isLoading: false, error: null });
-      } else if (event.data?.type === 'session_refreshed') {
+      } else if (data.type === 'session_refreshed') {
         void update();
       }
     };
   }
+
+  // Establish cross-tab channel eagerly when tenant is already known, even before listeners attach.
+  ensureChannel(state.user?.tenant ?? getClientTenant(client));
 
   async function load(orgId?: string) {
     if (orgId !== undefined) {
@@ -88,7 +113,7 @@ export function createSession(client: KlockClient, initialSession?: CurrentSessi
   }
 
   async function signOut() {
-    const tenant = state.user?.tenant ?? channelTenant;
+    const tenant = state.user?.tenant ?? channelTenant ?? getClientTenant(client);
     const { response, error } = await client.POST('/auth/session/signout');
     if (!response.ok && response.status !== 401) {
       throw new Error(error?.message ?? response.statusText);
@@ -96,11 +121,16 @@ export function createSession(client: KlockClient, initialSession?: CurrentSessi
     pending = undefined;
     publish({ user: null, isLoading: false, error: null });
     if (tenant && typeof BroadcastChannel !== 'undefined') {
-      const bc = new BroadcastChannel(`klock-session:${tenant}`);
-      try {
-        bc.postMessage({ type: 'signed_out' });
-      } finally {
-        bc.close();
+      const payload = { type: 'signed_out', tenant, origin: currentOrigin() };
+      if (channel && channelTenant === tenant) {
+        channel.postMessage(payload);
+      } else {
+        const bc = new BroadcastChannel(`klock-session:${tenant}`);
+        try {
+          bc.postMessage(payload);
+        } finally {
+          bc.close();
+        }
       }
     }
   }
@@ -108,7 +138,7 @@ export function createSession(client: KlockClient, initialSession?: CurrentSessi
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
-      ensureChannel(state.user?.tenant);
+      ensureChannel(state.user?.tenant ?? getClientTenant(client));
       if (!pending && state.isLoading) void update();
       return () => {
         listeners.delete(listener);

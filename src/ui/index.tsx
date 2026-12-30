@@ -3,6 +3,7 @@
 export {
   defaultLocalization,
   KlockUIProvider,
+  sanitizeCustomStyle,
   type ErrorBannerSlotProps,
   type FooterSlotProps,
   type HeaderSlotProps,
@@ -18,9 +19,11 @@ export {
 } from './theme.js';
 
 export {
+  buildBrokerStartUrl,
   ForgotPassword,
   MfaChallenge,
   OrgSwitcher,
+  resolveSafeAuthUrl,
   SignIn,
   SignUp,
   UserProfile,

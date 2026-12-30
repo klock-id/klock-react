@@ -34,6 +34,61 @@ type BaseUIProps = {
   localization?: KlockLocalization;
 };
 
+function getClientConfig(client: unknown): { baseUrl?: string; tenant?: string } {
+  if (!client || typeof client !== 'object') return {};
+  const record = client as { baseUrl?: unknown; tenant?: unknown };
+  return {
+    baseUrl: typeof record.baseUrl === 'string' && record.baseUrl.trim() !== '' ? record.baseUrl.trim() : undefined,
+    tenant: typeof record.tenant === 'string' && record.tenant.trim() !== '' ? record.tenant.trim() : undefined,
+  };
+}
+
+export function resolveSafeAuthUrl(url: string | undefined, clientBaseUrl?: string): string | null {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return null;
+    return trimmed;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  let allowedOrigin: string | null = null;
+  if (clientBaseUrl) {
+    try {
+      const base =
+        clientBaseUrl.startsWith('/') && typeof window !== 'undefined' && window.location?.origin
+          ? new URL(clientBaseUrl, window.location.origin)
+          : new URL(clientBaseUrl);
+      allowedOrigin = base.origin;
+    } catch {
+      allowedOrigin = null;
+    }
+  } else if (typeof window !== 'undefined' && window.location?.origin) {
+    allowedOrigin = window.location.origin;
+  }
+  if (!allowedOrigin || parsed.origin !== allowedOrigin) return null;
+  return parsed.href;
+}
+
+export function buildBrokerStartUrl(client: unknown, slug: string, fallbackTenant?: string): string {
+  const { baseUrl, tenant } = getClientConfig(client);
+  const path = `/auth/broker/${encodeURIComponent(slug)}/start`;
+  if (baseUrl) {
+    return `${baseUrl.replace(/\/+$/, '')}${path}`;
+  }
+  const resolvedTenant = tenant ?? fallbackTenant;
+  if (resolvedTenant) {
+    return `/t/${encodeURIComponent(resolvedTenant)}${path}`;
+  }
+  return path;
+}
+
 function renderHeader(ui: KlockUIContextValue, props: HeaderSlotProps) {
   const DefaultHeader = ({ title, subtitle }: HeaderSlotProps) => (
     <div data-klock="header" className={ui.appearance.classNames?.header}>
@@ -137,7 +192,8 @@ export function MfaChallenge({
   components,
   localization,
 }: MfaChallengeProps) {
-  const { client, reload } = useAuth();
+  const { client, user, reload } = useAuth();
+  const clientConfig = getClientConfig(client);
   const ui = useKlockUI(appearance, components, localization);
   const mfa = useMfa(client);
   const [code, setCode] = useState('');
@@ -211,7 +267,8 @@ export function SignIn({
   components,
   localization,
 }: SignInProps) {
-  const { client, reload } = useAuth();
+  const { client, user, reload } = useAuth();
+  const clientConfig = getClientConfig(client);
   const ui = useKlockUI(appearance, components, localization);
   const sso = useSsoDiscovery(client);
   const pwd = useSignIn(client);
@@ -246,8 +303,9 @@ export function SignIn({
   async function handleEmailContinue(e: FormEvent) {
     e.preventDefault();
     const res = await sso.discover(email);
-    if (res?.matched && res.startUrl) {
-      setDiscovered(res);
+    const safeStartUrl = resolveSafeAuthUrl(res?.startUrl, clientConfig.baseUrl);
+    if (res?.matched && safeStartUrl) {
+      setDiscovered({ ...res, startUrl: safeStartUrl });
       setStep('sso');
     } else {
       setStep('password');
@@ -333,7 +391,11 @@ export function SignIn({
               brokers: brokers?.brokers ?? [],
               onSelect: (slug) => {
                 if (typeof window !== 'undefined') {
-                  window.location.assign(`/auth/broker/${encodeURIComponent(slug)}/start`);
+                  const target = resolveSafeAuthUrl(
+                    buildBrokerStartUrl(client, slug, user?.tenant),
+                    clientConfig.baseUrl,
+                  );
+                  if (target) window.location.assign(target);
                 }
               },
             })}
@@ -345,14 +407,19 @@ export function SignIn({
           <p data-klock="subtitle" className={ui.appearance.classNames?.subtitle}>
             {discovered.name ?? discovered.provider} — {ui.localization.ssoManagedBy}
           </p>
-          <a
-            href={discovered.startUrl}
-            data-klock="button"
-            className={ui.appearance.classNames?.button}
-            style={{ textAlign: 'center', textDecoration: 'none' }}
-          >
-            {ui.localization.ssoContinueButton}
-          </a>
+          {(() => {
+            const safeSsoUrl = resolveSafeAuthUrl(discovered.startUrl, clientConfig.baseUrl);
+            return safeSsoUrl ? (
+              <a
+                href={safeSsoUrl}
+                data-klock="button"
+                className={ui.appearance.classNames?.button}
+                style={{ textAlign: 'center', textDecoration: 'none' }}
+              >
+                {ui.localization.ssoContinueButton}
+              </a>
+            ) : null;
+          })()}
           <button
             type="button"
             data-klock="link-button"
@@ -470,7 +537,8 @@ export type SignUpProps = BaseUIProps & {
 };
 
 export function SignUp({ signInUrl, onSuccess, appearance, components, localization }: SignUpProps) {
-  const { client, reload } = useAuth();
+  const { client, user, reload } = useAuth();
+  const clientConfig = getClientConfig(client);
   const ui = useKlockUI(appearance, components, localization);
   const reg = useSignUp(client);
   const [step, setStep] = useState<'signup' | 'verify'>('signup');
@@ -810,6 +878,47 @@ export function UserProfile({ appearance, components, localization }: UserProfil
         )}
       </div>
 
+      <div style={{ marginTop: 18 }} data-klock="passkeys">
+        <strong data-klock="label" className={ui.appearance.classNames?.label}>
+          {ui.localization.passkeysTitle}
+        </strong>
+        {renderError(ui, passkeysHook.error?.message ?? null)}
+        {passkeysHook.passkeys.length === 0 ? (
+          <p data-klock="subtitle" className={ui.appearance.classNames?.subtitle}>
+            {ui.localization.noPasskeysText}
+          </p>
+        ) : (
+          passkeysHook.passkeys.map((pk) => (
+            <div key={pk.id} style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+              <span style={{ fontSize: 13 }}>{pk.name || pk.id}</span>
+              <button
+                type="button"
+                data-klock="link-button"
+                className={ui.appearance.classNames?.linkButton}
+                disabled={passkeysHook.loading}
+                onClick={() => void passkeysHook.remove(pk.id)}
+              >
+                {ui.localization.removePasskeyButton}
+              </button>
+            </div>
+          ))
+        )}
+        <button
+          type="button"
+          data-klock="secondary-button"
+          className={ui.appearance.classNames?.secondaryButton}
+          style={{ marginTop: 8 }}
+          disabled={passkeysHook.loading}
+          onClick={async () => {
+            if (await passkeysHook.register()) {
+              await passkeysHook.list();
+            }
+          }}
+        >
+          {ui.localization.addPasskeyButton}
+        </button>
+      </div>
+
       {renderFooter(
         ui,
         <button
@@ -830,17 +939,21 @@ export function UserProfile({ appearance, components, localization }: UserProfil
 export type OrgSwitcherProps = BaseUIProps & {
   organizations: Array<{ id: string; name: string }>;
   onSwitch?: (orgId: string) => void;
+  onError?: (error: Error) => void;
 };
 
 export function OrgSwitcher({
   organizations,
   onSwitch,
+  onError,
   appearance,
   components,
   localization,
 }: OrgSwitcherProps) {
   const { orgId, switchOrganization } = useOrganization();
   const ui = useKlockUI(appearance, components, localization);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   return (
     <KlockSurface appearance={ui.appearance} bare>
@@ -853,10 +966,21 @@ export function OrgSwitcher({
           data-klock="input"
           className={ui.appearance.classNames?.input}
           value={orgId ?? ''}
+          disabled={switching}
           onChange={async (e) => {
             const next = e.target.value;
-            await switchOrganization(next);
-            onSwitch?.(next);
+            setSwitching(true);
+            setSwitchError(null);
+            try {
+              await switchOrganization(next);
+              onSwitch?.(next);
+            } catch (cause) {
+              const err = cause instanceof Error ? cause : new Error(String(cause));
+              setSwitchError(err.message);
+              onError?.(err);
+            } finally {
+              setSwitching(false);
+            }
           }}
         >
           {organizations.map((org) => (
@@ -865,6 +989,7 @@ export function OrgSwitcher({
             </option>
           ))}
         </select>
+        {renderError(ui, switchError)}
       </div>
     </KlockSurface>
   );

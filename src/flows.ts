@@ -120,12 +120,36 @@ export async function acceptOrganizationInvite(client: KlockClient, secret: stri
 
 // --- WebAuthn Helpers ---
 
-function base64UrlToBytes(value: string): Uint8Array {
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
   const bin = atob(padded);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+function toBufferSource(value: unknown): BufferSource {
+  if (typeof value === 'string') return base64UrlToBytes(value);
+  if (value instanceof ArrayBuffer) return value;
+  if (ArrayBuffer.isView(value)) {
+    const copy = new Uint8Array(value.byteLength);
+    copy.set(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+    return copy;
+  }
+  throw new TypeError('Expected base64url string or binary buffer for WebAuthn field');
+}
+
+function decodeCredentialDescriptors(
+  descriptors: unknown,
+): PublicKeyCredentialDescriptor[] | undefined {
+  if (!Array.isArray(descriptors)) return undefined;
+  return descriptors.map((item) => {
+    const descriptor = item as Record<string, unknown>;
+    return {
+      ...(descriptor as unknown as PublicKeyCredentialDescriptor),
+      id: toBufferSource(descriptor.id),
+    };
+  });
 }
 
 function bytesToBase64Url(buffer: ArrayBuffer | ArrayBufferView): string {
@@ -393,6 +417,7 @@ export function usePasswordless(client: KlockClient) {
 }
 
 export function usePasskeys(client: KlockClient) {
+  const [passkeys, setPasskeys] = useState<PasskeyInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -402,6 +427,7 @@ export function usePasskeys(client: KlockClient) {
     try {
       const { data, response, error: err } = await client.GET('/auth/passkeys');
       if (!response.ok || !data) throw new Error(messageOf(err, 'Unable to list passkeys'));
+      setPasskeys(data);
       return data;
     } catch (cause) {
       setError(toError(cause));
@@ -420,6 +446,7 @@ export function usePasskeys(client: KlockClient) {
           params: { path: { id } },
         });
         if (!response.ok) throw new Error(messageOf(err, 'Unable to delete passkey'));
+        setPasskeys((prev) => prev.filter((item) => item.id !== id));
         return true;
       } catch (cause) {
         setError(toError(cause));
@@ -440,18 +467,20 @@ export function usePasskeys(client: KlockClient) {
       const raw = (data.options as Record<string, unknown>).publicKey ?? data.options;
       const pk = raw as Record<string, unknown>;
       const user = pk.user as Record<string, unknown> | undefined;
+      const excludeCredentials = decodeCredentialDescriptors(pk.excludeCredentials);
       const created = await navigator.credentials.create({
         publicKey: {
           ...(pk as unknown as PublicKeyCredentialCreationOptions),
-          challenge: base64UrlToBytes(String(pk.challenge)) as BufferSource,
+          challenge: toBufferSource(pk.challenge),
           ...(user
             ? {
                 user: {
                   ...(user as unknown as PublicKeyCredentialUserEntity),
-                  id: base64UrlToBytes(String(user.id)) as BufferSource,
+                  id: toBufferSource(user.id),
                 },
               }
             : {}),
+          ...(excludeCredentials ? { excludeCredentials } : {}),
         },
       });
       if (!created) throw new Error('Passkey registration was cancelled');
@@ -482,10 +511,12 @@ export function usePasskeys(client: KlockClient) {
         if (!response.ok || !data) throw new Error(messageOf(err, 'Unable to start passkey sign-in'));
         const raw = (data.options as Record<string, unknown>).publicKey ?? data.options;
         const pk = raw as Record<string, unknown>;
+        const allowCredentials = decodeCredentialDescriptors(pk.allowCredentials);
         const assertion = await navigator.credentials.get({
           publicKey: {
             ...(pk as unknown as PublicKeyCredentialRequestOptions),
-            challenge: base64UrlToBytes(String(pk.challenge)) as BufferSource,
+            challenge: toBufferSource(pk.challenge),
+            ...(allowCredentials ? { allowCredentials } : {}),
           },
         });
         if (!assertion) throw new Error('Passkey sign-in was cancelled');
@@ -509,7 +540,7 @@ export function usePasskeys(client: KlockClient) {
     [client],
   );
 
-  return { loading, error, list, remove, register, signIn: signInWithPasskey };
+  return { passkeys, loading, error, list, remove, register, signIn: signInWithPasskey };
 }
 
 export function useMfa(client: KlockClient) {

@@ -55,3 +55,29 @@ test('an organization switch clears stale grants and only publishes the latest s
   assert.deepEqual(visible, [undefined, 'gamma'])
   assert.deepEqual(store.snapshot().user.permissions, ['gamma.read'])
 })
+
+test('createSession establishes BroadcastChannel before listeners attach and validates tenant/origin (P2-33, P2-34)', async () => {
+  const prevLocation = globalThis.location
+  globalThis.location = new URL('https://app.example.test/dashboard')
+  const sender = new BroadcastChannel('klock-session:acme')
+  try {
+    const store = createSession({ tenant: 'acme' }, { ...account, tenant: 'acme' })
+    // No subscribe() called yet!
+
+    // Mismatched tenant or origin must be ignored
+    sender.postMessage({ type: 'signed_out' })
+    sender.postMessage({ type: 'signed_out', tenant: 'other', origin: 'https://app.example.test' })
+    sender.postMessage({ type: 'signed_out', tenant: 'acme', origin: 'https://evil.example.test' })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    assert.equal(store.snapshot().user?.email, 'member@example.test')
+
+    // Valid tenant + origin clears session even before any subscriber attaches
+    sender.postMessage({ type: 'signed_out', tenant: 'acme', origin: 'https://app.example.test' })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    assert.equal(store.snapshot().user, null)
+  } finally {
+    sender.close()
+    if (prevLocation !== undefined) globalThis.location = prevLocation
+    else delete globalThis.location
+  }
+})

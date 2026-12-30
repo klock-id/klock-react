@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KlockProvider } from '@klock-id/react';
 import {
+  buildBrokerStartUrl,
   defaultLocalization,
   ForgotPassword,
   KlockUIProvider,
   MfaChallenge,
   OrgSwitcher,
+  resolveSafeAuthUrl,
+  sanitizeCustomStyle,
   SignIn,
   SignUp,
   UserProfile,
@@ -85,4 +88,92 @@ test('all prebuilt UI components SSR-render cleanly with data-klock slots', () =
   assert.ok(orgHtml.includes('data-klock="org-switcher"'));
   assert.ok(!orgHtml.includes('<div data-klock="card"'));
   assert.ok(orgHtml.includes('Acme'));
+  // UserProfile renders passkeys section (P3-45)
+  const profileHtml = renderUI(account, h(UserProfile));
+  assert.ok(profileHtml.includes('data-klock="passkeys"'));
+  assert.ok(profileHtml.includes('Passkeys'));
+  assert.ok(profileHtml.includes('Add passkey'));
+});
+
+test('appearance.style rejects CSS injection payloads while keeping safe rules (P2-25)', () => {
+  assert.equal(
+    sanitizeCustomStyle('[data-klock="button"] { text-transform: uppercase; }'),
+    '[data-klock="button"] { text-transform: uppercase; }',
+  );
+  const payloads = [
+    '</style><script>alert(1)</script>',
+    '</ style><script>alert(1)</script>',
+    '@import url("https://evil.example/a.css");',
+    '@\\69mport "https://evil.example/a.css";',
+    'body { background: url(https://evil.example/x); }',
+    'body { background: u/**/rl(https://evil.example/x); }',
+    'div { width: expression(alert(1)); }',
+  ];
+  for (const payload of payloads) {
+    assert.equal(sanitizeCustomStyle(payload), '', `expected payload to be rejected: ${payload}`);
+    const html = renderUI(null, h(SignIn, { appearance: { style: payload } }));
+    assert.ok(!html.includes('data-klock-ui-custom'), `unsafe style rendered for: ${payload}`);
+  }
+});
+
+test('resolveSafeAuthUrl and buildBrokerStartUrl guard SSO redirects and honor client baseUrl/tenant (P2-14, P2-37)', () => {
+  // Safe relative paths
+  assert.equal(resolveSafeAuthUrl('/t/acme/auth/broker/okta/start'), '/t/acme/auth/broker/okta/start');
+  // Unsafe protocols and protocol-relative URLs
+  assert.equal(resolveSafeAuthUrl('javascript:alert(1)', 'https://auth.klock.id/t/acme'), null);
+  assert.equal(resolveSafeAuthUrl('data:text/html,<script>', 'https://auth.klock.id/t/acme'), null);
+  assert.equal(resolveSafeAuthUrl('//evil.example/phish', 'https://auth.klock.id/t/acme'), null);
+  assert.equal(resolveSafeAuthUrl('/\\evil.example/phish', 'https://auth.klock.id/t/acme'), null);
+  // Cross-origin vs matching client origin
+  assert.equal(
+    resolveSafeAuthUrl('https://evil.example/start', 'https://auth.klock.id/t/acme'),
+    null,
+  );
+  assert.equal(
+    resolveSafeAuthUrl('https://auth.klock.id/t/acme/auth/broker/okta/start', 'https://auth.klock.id/t/acme'),
+    'https://auth.klock.id/t/acme/auth/broker/okta/start',
+  );
+
+  // Broker start URL honors client.baseUrl and client.tenant
+  assert.equal(
+    buildBrokerStartUrl({ baseUrl: 'https://auth.klock.id/t/acme/' }, 'google'),
+    'https://auth.klock.id/t/acme/auth/broker/google/start',
+  );
+  assert.equal(
+    buildBrokerStartUrl({ baseUrl: '/t/acme' }, 'google'),
+    '/t/acme/auth/broker/google/start',
+  );
+  assert.equal(
+    buildBrokerStartUrl({ tenant: 'acme' }, 'google'),
+    '/t/acme/auth/broker/google/start',
+  );
+  assert.equal(buildBrokerStartUrl({}, 'google'), '/auth/broker/google/start');
+});
+
+test('OrgSwitcher renders safely with onError handler and disables unhandled rejections (P3-44)', () => {
+  const fakeClient = {
+    async POST() {
+      return { response: { ok: false, statusText: 'Forbidden' }, error: { message: 'Org switch denied' } };
+    },
+    async GET() {
+      return { data: account, response: { status: 200 } };
+    },
+  };
+  const errors = [];
+  const html = renderToStaticMarkup(
+    h(
+      KlockProvider,
+      { client: fakeClient, initialSession: account },
+      h(OrgSwitcher, {
+        organizations: [
+          { id: 'org-1', name: 'Acme' },
+          { id: 'org-2', name: 'Beta' },
+        ],
+        onError: (err) => errors.push(err),
+      }),
+    ),
+  );
+  assert.ok(html.includes('Acme'));
+  assert.ok(html.includes('Beta'));
+  assert.deepEqual(errors, []);
 });

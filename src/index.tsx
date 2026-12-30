@@ -18,7 +18,10 @@ export type KlockProviderProps = {
 
 export function KlockProvider({ client, initialSession, children }: KlockProviderProps) {
   // A changed client must not expose the old tenant's permissions, even for a frame.
-  const session = useMemo(() => createSession(client, initialSession), [client, initialSession]);
+  // Key only on `client` so unstable `initialSession` object references do not reset
+  // the active session store or invalidate provider context identity on re-render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const session = useMemo(() => createSession(client, initialSession), [client]);
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const auth = useMemo(
     () => ({
@@ -88,9 +91,21 @@ export function Protect({
 }: ProtectProps) {
   const user = useUser();
   if (!user) return fallback;
-  if (permission && !user.permissions.includes(permission)) return fallback;
-  if (role && !user.roles.includes(role)) return fallback;
-  if (anyPermissions && !anyPermissions.some((p) => user.permissions.includes(p))) return fallback;
-  if (allPermissions && !allPermissions.every((p) => user.permissions.includes(p))) return fallback;
+  if (permission !== undefined && (permission === '' || !user.permissions.includes(permission))) {
+    return fallback;
+  }
+  if (role !== undefined && (role === '' || !user.roles.includes(role))) return fallback;
+  if (
+    anyPermissions !== undefined &&
+    (anyPermissions.length === 0 || !anyPermissions.some((p) => p !== '' && user.permissions.includes(p)))
+  ) {
+    return fallback;
+  }
+  if (
+    allPermissions !== undefined &&
+    (allPermissions.length === 0 || !allPermissions.every((p) => p !== '' && user.permissions.includes(p)))
+  ) {
+    return fallback;
+  }
   return children;
 }
